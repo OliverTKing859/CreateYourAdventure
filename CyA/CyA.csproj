@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- TKingEngine.API is consumed as a NuGet package from the local feed. -->
+  <!-- TKingEngine.Root is intentionally NOT referenced.                    -->
+  <!-- Program.cs will not compile until the engine startup contract is     -->
+  <!-- resolved in a future task. This is by design.                        -->
+  <ItemGroup>
+    <PackageReference Include="TKingEngine.API" Version="0.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="assets\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- Game-owned configuration. Engine configuration is copied by TKingEngine.Assets. -->
+    <None Update="options\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="assets\base\shaders\triangle\" />
+    <Folder Include="assets\modded\" />
+    <Folder Include="Source\Core\" />
+  </ItemGroup>
+
+</Project>
