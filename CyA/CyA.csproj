@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -7,12 +7,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <!-- TKingEngine.API is consumed as a NuGet package from the local feed. -->
-  <!-- TKingEngine.Root is intentionally NOT referenced.                    -->
-  <!-- Program.cs will not compile until the engine startup contract is     -->
-  <!-- resolved in a future task. This is by design.                        -->
+  <!-- The game compiles against TKingEngine.API contracts only.                  -->
+  <!-- TKingEngine.Root is the runtime that implements IEngineStartup and is the   -->
+  <!-- engine entry point; Program.cs binds it through a single using-alias.       -->
   <ItemGroup>
-    <PackageReference Include="TKingEngine.API" Version="0.1.0" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" />
   </ItemGroup>
 
   <ItemGroup>

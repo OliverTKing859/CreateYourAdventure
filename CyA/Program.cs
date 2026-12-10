@@ -1,6 +1,9 @@
-﻿using CyA.Source;
+using CyA.Source;
 using System.IO;
 using TKingEngine.API.Core.Game;
+
+// The game talks to API contracts only; the engine runtime is selected here in one place.
+using Engine = TKingEngine.Root.Engine.TKingEngine;
 
 namespace CyA
 {
@@ -21,11 +24,12 @@ namespace CyA
         /// Main entry point of the application.
         /// </summary>
         /// <remarks>
-        /// Starts the engine and hands over control to the runtime loop.
+        /// Starts the engine runtime and hands over control to the runtime loop.
+        /// Game code uses API contracts; the runtime entry is bound by the alias above.
         /// </remarks>
         public static void Main()
         {
-            TKingEngine.Root.Engine.TKingEngine.Start(
+            Engine.Start(
                 new CyAGame(),
                 new GameConfig
                 {
