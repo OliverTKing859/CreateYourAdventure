@@ -1,0 +1,9 @@
+[world]
+chunk_distance = 16
+
+# Game-owned runtime settings. TKE loads and persists these values without
+# interpreting them; CyA decides what each key means for its own systems.
+[camera]
+invert_x = false
+invert_y = false
+sensitivity = 0.0025

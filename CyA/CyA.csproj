@@ -8,8 +8,9 @@
   </PropertyGroup>
 
   <!-- The game compiles against TKingEngine.API contracts only.                  -->
-  <!-- TKingEngine.Root is the runtime that implements IEngineStartup and is the   -->
-  <!-- engine entry point; Program.cs binds it through a single using-alias.       -->
+  <!-- TKingEngine.Root is the engine runtime: it implements IEngineStartup and    -->
+  <!-- declares the Engine entry inside the API namespace.                          -->
+  <!-- Program.cs contains no path knowledge; the engine resolves configuration.   -->
   <ItemGroup>
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" />
   </ItemGroup>
@@ -18,7 +19,10 @@
     <None Update="assets\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Game-owned configuration. Engine configuration is copied by TKingEngine.Assets. -->
+    <!-- Game-owned configuration. Folder decides the owner, file name the role:   -->
+    <!-- config/GameConfig.toml, settings/GameSettings.toml, and the engine-side   -->
+    <!-- overrides config/EngineConfigOverride.toml, settings/EngineSettingsOverride.toml. -->
+    <!-- Engine defaults are copied by TKingEngine.Assets below engine-assets/options/.    -->
     <None Update="options\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
