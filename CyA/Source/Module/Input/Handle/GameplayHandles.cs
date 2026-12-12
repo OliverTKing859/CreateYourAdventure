@@ -25,6 +25,11 @@ namespace CyA.Source.Module.Input.Handle
         public static readonly InputActionHandle Sprint       = new(Map, "Sprint");
 
         // ════════════════════════════════════════════════════════════
+        // INVENTAR
+        // ════════════════════════════════════════════════════════════
+        public static readonly InputActionHandle Inventar = new(Map, "Inventar");
+
+        // ════════════════════════════════════════════════════════════
         // INTERACT
         // ════════════════════════════════════════════════════════════
         public static readonly InputActionHandle Attack = new(Map, "Attack");
