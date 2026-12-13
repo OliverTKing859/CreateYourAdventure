@@ -197,7 +197,7 @@ namespace CyA.Source
             game.Input.Register.Action("Gameplay", "DebugVertices", InputActionType.Pressed)
                 .AddKey(KeyCode.F9);
 
-            game.Input.Register.Action("Gameplay", "DebugWireframe", InputActionType.Pressed)
+            game.Input.Register.Action("Gameplay", "DebugIndices", InputActionType.Pressed)
                 .AddKey(KeyCode.F10);
 
             game.Input.Register.Action("Gameplay", "DebugTextures", InputActionType.Pressed)
@@ -280,12 +280,12 @@ namespace CyA.Source
 
             UpdateCamera();
 
-            // F8 = textures, F9 = vertices, F10 = wireframe.
+            // F8 = textures, F9 = triangle-edge overlay, F10 = index markers.
             if (_game.Input.IsActionPressed(GameplayHandles.DebugVertices))
                 _game.Graphics.ToggleVertices();
 
-            if (_game.Input.IsActionPressed(GameplayHandles.DebugWireframe))
-                _game.Graphics.ToggleWireframe();
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugIndices))
+                _game.Graphics.ToggleIndices();
 
             if (_game.Input.IsActionPressed(GameplayHandles.DebugTextures))
                 _game.Graphics.ToggleTextures();
