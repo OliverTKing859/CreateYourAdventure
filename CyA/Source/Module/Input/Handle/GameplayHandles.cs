@@ -25,6 +25,11 @@ namespace CyA.Source.Module.Input.Handle
         public static readonly InputActionHandle Sprint       = new(Map, "Sprint");
 
         // ════════════════════════════════════════════════════════════
+        // INVENTAR
+        // ════════════════════════════════════════════════════════════
+        public static readonly InputActionHandle Inventar = new(Map, "Inventar");
+
+        // ════════════════════════════════════════════════════════════
         // INTERACT
         // ════════════════════════════════════════════════════════════
         public static readonly InputActionHandle Attack = new(Map, "Attack");
@@ -41,5 +46,12 @@ namespace CyA.Source.Module.Input.Handle
         public static readonly InputActionHandle ToggleCursorLock = new(Map, "ToggleCursorLock");
         public static readonly InputActionHandle Debug            = new(Map, "Debug");
         public static readonly InputActionHandle ToggleWindowMode  = new(Map, "ToggleWindowMode");
+
+        // ════════════════════════════════════════════════════════════
+        // DEBUG
+        // ════════════════════════════════════════════════════════════
+        public static readonly InputActionHandle DebugVertices  = new("Gameplay", "DebugVertices");
+        public static readonly InputActionHandle DebugIndices   = new("Gameplay", "DebugIndices");
+        public static readonly InputActionHandle DebugTextures  = new("Gameplay", "DebugTextures");
     }
 }
