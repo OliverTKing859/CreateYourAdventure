@@ -13,6 +13,7 @@ using TKingEngine.API.Module.Mesh;
 using TKingEngine.API.Module.Shader;
 using TKingEngine.API.Module.Texture;
 using TKingEngine.API.Module.Window;
+using TKingEngine.API.Module.Graphics;
 
 using TKingEngine.Mathematics.Albredo;
 using TKingEngine.Mathematics.Albredo.Vector2;
@@ -193,6 +194,15 @@ namespace CyA.Source
             game.Input.Register.Action("Gameplay", "ToggleWindowMode", InputActionType.Pressed)
                 .AddKey(KeyCode.F11);
 
+            game.Input.Register.Action("Gameplay", "DebugVertices", InputActionType.Pressed)
+                .AddKey(KeyCode.F9);
+
+            game.Input.Register.Action("Gameplay", "DebugWireframe", InputActionType.Pressed)
+                .AddKey(KeyCode.F10);
+
+            game.Input.Register.Action("Gameplay", "DebugTextures", InputActionType.Pressed)
+                .AddKey(KeyCode.F8);
+
             game.Input.RegisterMapSet(InputContexts.Gameplay, "Gameplay");
             game.Input.SetActionMapSet(InputContexts.Gameplay);
             game.Cursor.SetCursorMode(CursorMode.Locked);
@@ -269,6 +279,16 @@ namespace CyA.Source
             }
 
             UpdateCamera();
+
+            // F8 = textures, F9 = vertices, F10 = wireframe.
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugVertices))
+                _game.Graphics.ToggleVertices();
+
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugWireframe))
+                _game.Graphics.ToggleWireframe();
+
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugTextures))
+                _game.Graphics.ToggleTextures();
 
             // ── CyA left-wing overlay ─────────────────────────────────────────────
             Vec3F<float> camPos = _game.Camera.Position;
