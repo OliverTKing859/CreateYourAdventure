@@ -1,0 +1,7 @@
+# Game-specific bootstrap overrides for CreateYourAdventure.
+# Values defined here override the engine defaults in EngineBootDefault.toml.
+# These values are resolved once at startup, before any engine module is instantiated.
+# Changes take effect only after an application restart.
+
+[Graphics]
+GpuApi = "Vulkan"
