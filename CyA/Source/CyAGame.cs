@@ -13,6 +13,7 @@ using TKingEngine.API.Module.Mesh;
 using TKingEngine.API.Module.Shader;
 using TKingEngine.API.Module.Texture;
 using TKingEngine.API.Module.Window;
+using TKingEngine.API.Module.Graphics;
 
 using TKingEngine.Mathematics.Albredo;
 using TKingEngine.Mathematics.Albredo.Vector2;
@@ -25,6 +26,7 @@ using CyA.Source.Module.Input.Handle;
 
 using CyA.Source.Configuration;
 using CyA.Source.Configuration.Settings;
+using CyA.World.Chunk;
 using TKingEngine.API.Module.Mesh.Element;
 using TKingEngine.API.Module.Mesh.Element.Format;
 
@@ -58,6 +60,8 @@ namespace CyA.Source
         private IMesh _cubeMesh = null!;
         // private IMaterial triangleMaterial = null!;
         private IMaterial _cubeMaterial = null!;
+        private Chunk     _testChunk  = null!;
+        private IMesh     _chunkMesh  = null!;
 
         public void Initialize(IGameContext game)
         {
@@ -100,6 +104,35 @@ namespace CyA.Source
             _cubeMaterial = game.Material.Create("CubeDirt", cubeProgram);
             TextureFilter filter = TextureFilter.Nearest;
             _cubeMaterial.SetTexture("Albedo", dirtTexture, filter);
+
+            // ── Test chunk: 8 solid layers (y 0-7) + 8 air layers (y 8-15) ───────────
+            _testChunk = new Chunk(new ChunkCoord(0, 0, 0));
+            for (int cx = 0; cx < Chunk.Size; cx++)
+            for (int cy = 0; cy < Chunk.Size; cy++)
+            for (int cz = 0; cz < Chunk.Size; cz++)
+                _testChunk.SetBlock(cx, cy, cz, 1); // block ID 1 = dirt
+
+            var (chunkVertexData, chunkIndexData) = ChunkMeshBuilder.Build(
+                _testChunk,
+                new ChunkNeighborContext(null, null, null, null, null, null));
+
+            int chunkVertexCount = chunkVertexData.Length / 32; // stride 32 bytes
+            int chunkIndexCount  = chunkIndexData.Length  / sizeof(uint);
+            int chunkFaceCount   = chunkIndexCount / 6;
+
+            _chunkMesh = game.Mesh.Create(
+                "TestChunk_0_0_0",
+                chunkVertexData,
+                chunkIndexData,
+                new MeshVertexElement("POSITION", 3, MeshVertexElementFormat.Float32, 0,  0),
+                new MeshVertexElement("NORMAL",   3, MeshVertexElementFormat.Float32, 12, 1),
+                new MeshVertexElement("UV",       2, MeshVertexElementFormat.Float32, 24, 2));
+
+            game.Logger.Info(
+                LogCategory.Game,
+                nameof(CyAGame),
+                $"Test chunk mesh built: {chunkFaceCount} faces, {chunkVertexCount} vertices, {chunkIndexCount} indices.");
+            // ─────────────────────────────────────────────────────────────────────────
 
             game.Input.Register.CreateMap("Gameplay", 50);
 
@@ -146,6 +179,9 @@ namespace CyA.Source
             game.Input.Register.Action("Gameplay", "MoveUpDouble", InputActionType.DoublePress)
                 .AddKey(KeyCode.V);
 
+            game.Input.Register.Action("Gameplay", "Inventar", InputActionType.DoublePress)
+                .AddKey(KeyCode.I);
+
             game.Input.Register.Action("Gameplay", "MoveUpLong", InputActionType.LongPress)
                 .AddKey(KeyCode.C);
 
@@ -157,6 +193,15 @@ namespace CyA.Source
 
             game.Input.Register.Action("Gameplay", "ToggleWindowMode", InputActionType.Pressed)
                 .AddKey(KeyCode.F11);
+
+            game.Input.Register.Action("Gameplay", "DebugVertices", InputActionType.Pressed)
+                .AddKey(KeyCode.F9);
+
+            game.Input.Register.Action("Gameplay", "DebugIndices", InputActionType.Pressed)
+                .AddKey(KeyCode.F10);
+
+            game.Input.Register.Action("Gameplay", "DebugTextures", InputActionType.Pressed)
+                .AddKey(KeyCode.F8);
 
             game.Input.RegisterMapSet(InputContexts.Gameplay, "Gameplay");
             game.Input.SetActionMapSet(InputContexts.Gameplay);
@@ -235,6 +280,36 @@ namespace CyA.Source
 
             UpdateCamera();
 
+            // F8 = textures, F9 = triangle-edge overlay, F10 = index markers.
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugVertices))
+                _game.Graphics.ToggleVertices();
+
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugIndices))
+                _game.Graphics.ToggleIndices();
+
+            if (_game.Input.IsActionPressed(GameplayHandles.DebugTextures))
+                _game.Graphics.ToggleTextures();
+
+            // ── CyA left-wing overlay ─────────────────────────────────────────────
+            Vec3F<float> camPos = _game.Camera.Position;
+            long blockX = (long)MathF.Floor(camPos.X);
+            long blockY = (long)MathF.Floor(camPos.Y);
+            long blockZ = (long)MathF.Floor(camPos.Z);
+            long chunkX = (long)Math.Floor((double)camPos.X / Chunk.Size);
+            long chunkY = (long)Math.Floor((double)camPos.Y / Chunk.Size);
+            long chunkZ = (long)Math.Floor((double)camPos.Z / Chunk.Size);
+            int  localX = (int)(blockX - chunkX * Chunk.Size);
+            int  localY = (int)(blockY - chunkY * Chunk.Size);
+            int  localZ = (int)(blockZ - chunkZ * Chunk.Size);
+
+            _game.UI.SetGamePanel(new (string Label, string Value)[]
+            {
+                ("Block",  $"{blockX}, {blockY}, {blockZ}"),
+                ("Chunk",  $"{chunkX}, {chunkY}, {chunkZ}"),
+                ("Local",  $"{localX}, {localY}, {localZ}"),
+            });
+            // ────────────────────────────────────────────────────────────────
+
             if (updateSequence % 60 == 0)
             {
                 _game.Logger.Trace(LogCategory.Game, nameof(CyAGame),
@@ -249,14 +324,17 @@ namespace CyA.Source
                     $"TotalTime={_game.Time.TotalTime:F6} | Thread={Environment.CurrentManagedThreadId}");
             }
 
+            // Test chunk: near face (+Z side, chunk z=16) is at world z=-3, the same
+            // distance the old test cube was at. The solid region (chunk y=0..7) is
+            // translated to world y=-4..4, centering it around the default camera height.
             _game.Renderer.Submit(
-                _cubeMesh,
+                _chunkMesh,
                 _cubeMaterial,
-                Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, -3f)));
+                Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, 0f)));
 
-            if (_game.Input.IsActionPressed(GameplayHandles.Attack))
+            if (_game.Input.IsActionPressed(GameplayHandles.Inventar))
             {
-                _game.Logger.Info(LogCategory.Game, nameof(CyAGame), "Attack");
+                _game.Logger.Info(LogCategory.Game, nameof(CyAGame), "Inventar");
 
                 if (_game.Cursor.GetCursorMode() == CursorMode.Locked)
                 {
