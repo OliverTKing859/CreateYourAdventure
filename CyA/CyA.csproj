@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -7,19 +7,22 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <!-- TKingEngine.API is consumed as a NuGet package from the local feed. -->
-  <!-- TKingEngine.Root is intentionally NOT referenced.                    -->
-  <!-- Program.cs will not compile until the engine startup contract is     -->
-  <!-- resolved in a future task. This is by design.                        -->
+  <!-- The game compiles against TKingEngine.API contracts only.                  -->
+  <!-- TKingEngine.Root is the engine runtime: it implements IEngineStartup and    -->
+  <!-- declares the Engine entry inside the API namespace.                          -->
+  <!-- Program.cs contains no path knowledge; the engine resolves configuration.   -->
   <ItemGroup>
-    <PackageReference Include="TKingEngine.API" Version="0.1.0" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="assets\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Game-owned configuration. Engine configuration is copied by TKingEngine.Assets. -->
+    <!-- Game-owned configuration. Folder decides the owner, file name the role:   -->
+    <!-- config/GameConfig.toml, settings/GameSettings.toml, and the engine-side   -->
+    <!-- overrides config/EngineConfigOverride.toml, settings/EngineSettingsOverride.toml. -->
+    <!-- Engine defaults are copied by TKingEngine.Assets below engine-assets/options/.    -->
     <None Update="options\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

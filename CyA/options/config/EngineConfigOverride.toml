@@ -1,0 +1,3 @@
+# Reserved for future game-side engine composition overrides (for example a
+# different graphics or window backend). No engine backend is selected from
+# configuration today; backend selection is still code-driven.
