@@ -1,4 +1,5 @@
 using TKingEngine.API.Core.Game;
+using TKingEngine.API.Module.Assets;
 using TKingEngine.API.Infrastructure.Logger.Category;
 using TKingEngine.API.Module.Cursor.Modes;
 using TKingEngine.API.Module.Camera;
@@ -13,7 +14,9 @@ using TKingEngine.API.Module.Mesh;
 using TKingEngine.API.Module.Shader;
 using TKingEngine.API.Module.Texture;
 using TKingEngine.API.Module.Window;
-using TKingEngine.API.Module.Graphics;
+using TKingEngine.API.Module.Block;
+using TKingEngine.API.Module.Model;
+using TKingEngine.API.Resources;
 
 using TKingEngine.Mathematics.Albredo;
 using TKingEngine.Mathematics.Albredo.Vector2;
@@ -61,13 +64,25 @@ namespace CyA.Source
         // private IMaterial triangleMaterial = null!;
         private IMaterial _cubeMaterial = null!;
         private Chunk     _testChunk  = null!;
-        private IMesh     _chunkMesh  = null!;
+        private readonly List<(IMesh Mesh, IMaterial Material)> _chunkSections = new();
+        private IContentRegistry _content = null!;
 
         public void Initialize(IGameContext game)
         {
             ArgumentNullException.ThrowIfNull(game);
 
             this._game = game;
+
+            _content = game.Assets.CreateContentRegistry();
+            RegisterContent(_content.RegisterModelJson, "engine://models/blocks/cube_all.json", "tke");
+            RegisterContent(_content.RegisterModelJson, "game://models/blocks/grass_block.json", "createyouradventure");
+            foreach (string name in new[] { "stone", "dirt", "grass_block_top", "grass_block_side" })
+                RegisterContent(_content.RegisterTextureJson, $"game://textures/blocks/{name}.json", "createyouradventure");
+            foreach (string name in new[] { "stone", "dirt", "grass_top", "grass_side" })
+                RegisterContent(_content.RegisterMaterialJson, $"game://materials/blocks/{name}.json", "createyouradventure");
+            foreach (string name in new[] { "air", "stone", "dirt", "grass_block" })
+                RegisterContent(_content.RegisterBlockJson, $"game://blocks/{name}.json", "createyouradventure");
+            EnsureRegistered(_content.Finalize(ResourceId.Parse("createyouradventure:air")));
 
             if (game.Configuration.TryGet<IGameConfiguration>(
                     out IGameConfiguration? startupConfiguration))
@@ -90,7 +105,11 @@ namespace CyA.Source
                     $"The cube shader program could not be registered.{Environment.NewLine}{diagnostics}");
             }
             IShaderProgram cubeProgram = cubeRegistration.Resource;
-            ITexture dirtTexture = game.Assets.Load<ITexture>("textures/blocks/dirt.png");
+            ConfigureFallbackTexture();
+            TextureResolution dirtResolution = game.Assets.ResolveTexture("game://textures/blocks/dirt.png");
+            if (dirtResolution.IsFallback)
+                game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Dirt texture unavailable: {dirtResolution.Diagnostic}");
+            ITexture dirtTexture = dirtResolution.Texture;
 
             _cubeMesh = game.Mesh.Create(
                 "TestCube",
@@ -105,28 +124,32 @@ namespace CyA.Source
             TextureFilter filter = TextureFilter.Nearest;
             _cubeMaterial.SetTexture("Albedo", dirtTexture, filter);
 
-            // ── Test chunk: 8 solid layers (y 0-7) + 8 air layers (y 8-15) ───────────
+            // +Y is up: grass, three dirt layers, then stone.
             _testChunk = new Chunk(new ChunkCoord(0, 0, 0));
+            ushort grass = RequireBlockId("createyouradventure:grass_block");
+            ushort dirt = RequireBlockId("createyouradventure:dirt");
+            ushort stone = RequireBlockId("createyouradventure:stone");
             for (int cx = 0; cx < Chunk.Size; cx++)
             for (int cy = 0; cy < Chunk.Size; cy++)
             for (int cz = 0; cz < Chunk.Size; cz++)
-                _testChunk.SetBlock(cx, cy, cz, 1); // block ID 1 = dirt
+                _testChunk.SetBlock(cx, cy, cz, cy == 15 ? grass : cy >= 12 ? dirt : stone);
 
-            var (chunkVertexData, chunkIndexData) = ChunkMeshBuilder.Build(
-                _testChunk,
-                new ChunkNeighborContext(null, null, null, null, null, null));
-
-            int chunkVertexCount = chunkVertexData.Length / 32; // stride 32 bytes
-            int chunkIndexCount  = chunkIndexData.Length  / sizeof(uint);
-            int chunkFaceCount   = chunkIndexCount / 6;
-
-            _chunkMesh = game.Mesh.Create(
-                "TestChunk_0_0_0",
-                chunkVertexData,
-                chunkIndexData,
-                new MeshVertexElement("POSITION", 3, MeshVertexElementFormat.Float32, 0,  0),
-                new MeshVertexElement("NORMAL",   3, MeshVertexElementFormat.Float32, 12, 1),
-                new MeshVertexElement("UV",       2, MeshVertexElementFormat.Float32, 24, 2));
+            var (visuals, materials) = CreateChunkVisuals(cubeProgram);
+            var sections = ChunkModelMeshBuilder.Build(_testChunk,
+                new ChunkNeighborContext(null, null, null, null, null, null), visuals, materials.Count);
+            int chunkVertexCount = 0;
+            int chunkIndexCount = 0;
+            foreach (var section in sections)
+            {
+                chunkVertexCount += section.Vertices.Length / 32;
+                chunkIndexCount += section.Indices.Length / sizeof(uint);
+                IMesh mesh = game.Mesh.Create($"TestChunk_0_0_0_{section.Material}", section.Vertices, section.Indices,
+                    new MeshVertexElement("POSITION", 3, MeshVertexElementFormat.Float32, 0, 0),
+                    new MeshVertexElement("NORMAL", 3, MeshVertexElementFormat.Float32, 12, 1),
+                    new MeshVertexElement("UV", 2, MeshVertexElementFormat.Float32, 24, 2));
+                _chunkSections.Add((mesh, materials[section.Material]));
+            }
+            int chunkFaceCount = chunkIndexCount / 6;
 
             game.Logger.Info(
                 LogCategory.Game,
@@ -206,12 +229,76 @@ namespace CyA.Source
             game.Input.RegisterMapSet(InputContexts.Gameplay, "Gameplay");
             game.Input.SetActionMapSet(InputContexts.Gameplay);
             game.Cursor.SetCursorMode(CursorMode.Locked);
+            game.Camera.Position = new Vec3F<float>(8f, 19f, 44f);
 
             game.Logger.Info(
                 LogCategory.Game,
                 nameof(CyAGame),
                 $"Initialized successfully (chunk distance: {_configuration.World.ChunkDistance})"
             );
+        }
+
+        private void RegisterContent(Func<string, ResourceProvenance, RegistrationResult> register, string path, string provider)
+            => EnsureRegistered(register(_game.Assets.LoadText(path), new ResourceProvenance(provider, path)));
+
+        private static void EnsureRegistered(RegistrationResult result)
+        {
+            if (!result.Succeeded)
+                throw new InvalidOperationException($"Content registration failed: {result.Diagnostic?.Code}: {result.Diagnostic?.Message}");
+        }
+
+        private ushort RequireBlockId(string id)
+            => _content.Blocks.TryGetRuntimeId(ResourceId.Parse(id), out var value)
+                ? value.Value : throw new InvalidOperationException($"Block '{id}' was not registered.");
+
+        private void ConfigureFallbackTexture()
+        {
+            TextureResolution fallback = _game.Assets.ResolveTexture("game://textures/blocks/debug_block.png");
+            if (fallback.IsFallback)
+                _game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Debug texture unavailable: {fallback.Diagnostic}");
+            else
+                _game.Assets.SetFallbackTexture(fallback.Texture);
+        }
+
+        private (ChunkBlockVisual[] Visuals, List<IMaterial> Materials) CreateChunkVisuals(IShaderProgram shader)
+        {
+            var visuals = new ChunkBlockVisual[_content.Blocks.Count];
+            var materials = new List<IMaterial>();
+            var materialIndices = new Dictionary<ResourceId, int>();
+            for (int id = 0; id < visuals.Length; id++)
+            {
+                if (!_content.Blocks.TryGet(new BlockRuntimeId(checked((ushort)id)), out BlockDefinition block))
+                    throw new InvalidOperationException($"Block runtime ID {id} is not registered.");
+                var faces = new ChunkFaceVisual[Enum.GetValues<ModelFace>().Length];
+                if (block.Model is ResourceId modelId)
+                {
+                    if (!_content.TryGetResolvedModel(modelId, out var model))
+                        throw new InvalidOperationException($"Model '{modelId}' is not resolved.");
+                    foreach (var (direction, face) in model.Faces)
+                    {
+                        ResourceId materialId = block.Materials[face.MaterialSlot];
+                        if (!materialIndices.TryGetValue(materialId, out int materialIndex))
+                        {
+                            if (!_content.Materials.TryGet(materialId, out MaterialDefinition definition))
+                                throw new InvalidOperationException($"Material '{materialId}' is not registered.");
+                            ResourceId textureId = definition.Textures["albedo"];
+                            TextureResolution texture = _content.Textures.TryGet(textureId, out var textureDefinition)
+                                ? _game.Assets.ResolveTexture(textureDefinition.AssetPath)
+                                : new TextureResolution(_game.Assets.GetFallbackTexture(), textureId.ToString(), true, "Texture resource is not registered.");
+                            if (texture.IsFallback)
+                                _game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Texture '{textureId}' missing: {texture.Diagnostic}");
+                            IMaterial material = _game.Material.Create(materialId.ToString(), shader);
+                            material.SetTexture("Albedo", texture.Texture, TextureFilter.Nearest);
+                            materialIndex = materials.Count;
+                            materialIndices.Add(materialId, materialIndex);
+                            materials.Add(material);
+                        }
+                        faces[(int)direction] = new ChunkFaceVisual(materialIndex, face);
+                    }
+                }
+                visuals[id] = new ChunkBlockVisual(block.RenderType == "model", block.Occlusion == "full", faces);
+            }
+            return (visuals, materials);
         }
 
         public void Configure(GameConfig config)
@@ -324,13 +411,10 @@ namespace CyA.Source
                     $"TotalTime={_game.Time.TotalTime:F6} | Thread={Environment.CurrentManagedThreadId}");
             }
 
-            // Test chunk: near face (+Z side, chunk z=16) is at world z=-3, the same
-            // distance the old test cube was at. The solid region (chunk y=0..7) is
-            // translated to world y=-4..4, centering it around the default camera height.
-            _game.Renderer.Submit(
-                _chunkMesh,
-                _cubeMaterial,
-                Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, 0f)));
+            // The chunk mesh is local to chunk (0, 0, 0), which is also its world origin.
+            foreach (var section in _chunkSections)
+                _game.Renderer.Submit(section.Mesh, section.Material,
+                    Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, 0f)));
 
             if (_game.Input.IsActionPressed(GameplayHandles.Inventar))
             {

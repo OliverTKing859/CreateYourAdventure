@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="CyA/CyA.csproj" />
+  <Project Path="CyA.Test/CyA.Test.csproj" />
 </Solution>
