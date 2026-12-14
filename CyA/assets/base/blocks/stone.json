@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"createyouradventure:stone","properties":{"solid":true,"opaque":true,"replaceable":false,"render":"model","collision":"full","occlusion":"full"},"model":"tke:model/block/cube_all","materials":{"all":"createyouradventure:material/stone"}}

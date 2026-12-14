@@ -1,4 +1,4 @@
-namespace CyA.World.Block
+namespace CyA.Source.Module.Block
 {
     /// <summary>
     /// Defines the collision shape type for blocks.

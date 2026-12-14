@@ -7,3 +7,20 @@ chunk_distance = 16
 invert_x = false
 invert_y = false
 sensitivity = 0.0025
+
+[graphics]
+# Mipmap strength: 0 uses only the original resolution. 1 through 4 allow progressively smaller levels.
+# Small textures and atlas padding can limit the highest level that is actually usable.
+mipmap_strength = 4
+# Mipmap filter: "Nearest" selects one level; "Linear" blends between neighboring levels.
+# Combined with minification_filter = "Linear", this produces trilinear filtering.
+mipmap_filter = "Linear"
+# Anisotropic filtering improves textures viewed at a slanted angle.
+# 0 = off; otherwise choose 2, 4, 8, or 16. Hardware and atlas padding may limit the effective value.
+anisotropy = 4
+# Magnification: "Nearest" keeps pixel-art edges sharp; "Linear" smooths the image.
+magnification_filter = "Nearest"
+# Minification within a mip level: "Nearest" is pixel-sharp; "Linear" looks smoother.
+# Combined with mipmap_filter = "Nearest", this produces bilinear filtering.
+# Combined with mipmap_filter = "Linear", this produces trilinear filtering.
+minification_filter = "Linear"

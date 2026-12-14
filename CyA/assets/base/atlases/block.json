@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "atlas": {
+    "id": "createyouradventure:block",
+    "type": "block",
+    "source": "game://textures/blocks",
+    "output": "game://generated/atlases/block",
+    "settings": {
+      "padding": 16,
+      "max_width": 2048,
+      "max_height": 2048,
+      "max_mip_level": 4
+    }
+  }
+}

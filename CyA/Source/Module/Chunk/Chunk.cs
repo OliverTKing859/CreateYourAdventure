@@ -1,4 +1,4 @@
-namespace CyA.World.Chunk
+namespace CyA.Source.Module.Chunk
 {
     /// <summary>
     /// Represents a three-dimensional, fixed-size chunk of blocks within a voxel-based world.

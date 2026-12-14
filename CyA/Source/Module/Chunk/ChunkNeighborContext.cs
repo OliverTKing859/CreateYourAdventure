@@ -1,4 +1,4 @@
-namespace CyA.World.Chunk
+namespace CyA.Source.Module.Chunk
 {
     /// <summary>
     /// Pure data container holding references to the 6 direct neighbours of a chunk.

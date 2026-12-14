@@ -1,4 +1,4 @@
-namespace CyA.Source.Configuration
+namespace CyA.Source.Module.Configuration
 {
     internal sealed class WorldConfig
     {

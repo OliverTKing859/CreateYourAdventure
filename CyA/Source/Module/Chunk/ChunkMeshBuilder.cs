@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace CyA.World.Chunk
+namespace CyA.Source.Module.Chunk
 {
     /// <summary>
     ///     Generates a visible-face mesh from a chunk's block data.

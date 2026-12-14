@@ -1,4 +1,4 @@
-namespace CyA.World.Block
+namespace CyA.Source.Module.Block
 {
     /// <summary>
     /// Identifies the six faces of a cubic block.

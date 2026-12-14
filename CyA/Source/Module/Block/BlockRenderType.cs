@@ -1,4 +1,4 @@
-namespace CyA.World.Block
+namespace CyA.Source.Module.Block
 {
     /// <summary>
     /// Defines how a block should be rendered.

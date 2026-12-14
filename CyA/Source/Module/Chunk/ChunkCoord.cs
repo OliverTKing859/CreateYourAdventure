@@ -1,4 +1,4 @@
-namespace CyA.World.Chunk
+namespace CyA.Source.Module.Chunk
 {
     public readonly struct ChunkCoord : IEquatable<ChunkCoord>
     {

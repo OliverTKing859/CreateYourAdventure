@@ -1,4 +1,5 @@
 using TKingEngine.API.Core.Game;
+using TKingEngine.API.Module.Assets;
 using TKingEngine.API.Infrastructure.Logger.Category;
 using TKingEngine.API.Module.Cursor.Modes;
 using TKingEngine.API.Module.Camera;
@@ -13,22 +14,26 @@ using TKingEngine.API.Module.Mesh;
 using TKingEngine.API.Module.Shader;
 using TKingEngine.API.Module.Texture;
 using TKingEngine.API.Module.Window;
-using TKingEngine.API.Module.Graphics;
+using TKingEngine.API.Module.Block;
+using TKingEngine.API.Module.Model;
+using TKingEngine.API.Resources;
 
 using TKingEngine.Mathematics.Albredo;
 using TKingEngine.Mathematics.Albredo.Vector2;
 using TKingEngine.Mathematics.Albredo.Vector3;
 
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 using CyA.Source.Module.Input.Context;
 using CyA.Source.Module.Input.Handle;
 
-using CyA.Source.Configuration;
-using CyA.Source.Configuration.Settings;
-using CyA.World.Chunk;
 using TKingEngine.API.Module.Mesh.Element;
 using TKingEngine.API.Module.Mesh.Element.Format;
+using CyA.Source.Module.Configuration;
+using CyA.Source.Module.Configuration.Settings;
+using CyA.Source.Module.Chunk;
+using CyA.Source.Module.Atlas;
 
 namespace CyA.Source
 {
@@ -61,13 +66,48 @@ namespace CyA.Source
         // private IMaterial triangleMaterial = null!;
         private IMaterial _cubeMaterial = null!;
         private Chunk     _testChunk  = null!;
-        private IMesh     _chunkMesh  = null!;
+        private readonly List<(IMesh Mesh, IMaterial Material)> _chunkSections = new();
+        private IContentRegistry _content = null!;
+        private IReadOnlyResourceRegistry<AtlasDefinition> _atlasDefinitions = null!;
+        private readonly Dictionary<string, ResourceId> _textureIdsByAssetPath = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<ResourceId, AtlasRegion> _blockAtlasRegions = new();
+        private readonly List<ITexture> _blockAtlasPages = new();
+        private readonly List<IMaterial> _managedMaterials = new();
+        private PendingGraphicsSettingsChange? _pendingGraphicsSettings;
+        private RuntimeSettingsChangeResult _graphicsSettingsResult = new(RuntimeSettingsChangeStatus.NoChange);
 
         public void Initialize(IGameContext game)
         {
             ArgumentNullException.ThrowIfNull(game);
 
             this._game = game;
+
+            _content = game.Assets.CreateContentRegistry();
+            RegisterContent(_content.RegisterModelJson, "engine://models/blocks/cube_all.json", "tke");
+            RegisterContent(_content.RegisterModelJson, "game://models/blocks/grass_block.json", "createyouradventure");
+            foreach (MountedAssetFile textureDefinitionFile in game.Assets.EnumerateFiles("game://textures/blocks", "*.json"))
+            {
+                string json = game.Assets.LoadText(textureDefinitionFile.AssetPath);
+                EnsureRegistered(_content.RegisterTextureJson(
+                    json,
+                    new ResourceProvenance(ReadProvider(json), textureDefinitionFile.AssetPath)));
+            }
+            foreach (ResourceDefinitionEntry<TextureDefinition> entry in _content.Textures.GetEntries())
+                _textureIdsByAssetPath[entry.Definition.AssetPath] = entry.Id;
+            foreach (string name in new[] { "stone", "dirt", "grass_top", "grass_side" })
+                RegisterContent(_content.RegisterMaterialJson, $"game://materials/blocks/{name}.json", "createyouradventure");
+            foreach (string name in new[] { "air", "stone", "dirt", "grass_block" })
+                RegisterContent(_content.RegisterBlockJson, $"game://blocks/{name}.json", "createyouradventure");
+            foreach (MountedAssetFile atlasFile in game.Assets.EnumerateFiles("game://atlases", "*.json"))
+            {
+                string atlasJson = game.Assets.LoadText(atlasFile.AssetPath);
+                EnsureRegistered(AtlasDefinition.RegisterMountedJson(
+                    _content,
+                    atlasJson,
+                    atlasFile.AssetPath));
+            }
+            EnsureRegistered(_content.Finalize(ResourceId.Parse("createyouradventure:air")));
+            _atlasDefinitions = _content.GetCustomResources<AtlasDefinition>();
 
             if (game.Configuration.TryGet<IGameConfiguration>(
                     out IGameConfiguration? startupConfiguration))
@@ -90,7 +130,12 @@ namespace CyA.Source
                     $"The cube shader program could not be registered.{Environment.NewLine}{diagnostics}");
             }
             IShaderProgram cubeProgram = cubeRegistration.Resource;
-            ITexture dirtTexture = game.Assets.Load<ITexture>("textures/blocks/dirt.png");
+            ConfigureFallbackTexture();
+            BuildBlockAtlas();
+            TextureResolution dirtResolution = game.Assets.ResolveTexture("game://textures/blocks/dirt.png");
+            if (dirtResolution.IsFallback)
+                game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Dirt texture unavailable: {dirtResolution.Diagnostic}");
+            ITexture dirtTexture = dirtResolution.Texture;
 
             _cubeMesh = game.Mesh.Create(
                 "TestCube",
@@ -102,31 +147,36 @@ namespace CyA.Source
             );
 
             _cubeMaterial = game.Material.Create("CubeDirt", cubeProgram);
-            TextureFilter filter = TextureFilter.Nearest;
-            _cubeMaterial.SetTexture("Albedo", dirtTexture, filter);
+            _cubeMaterial.SetTexture("Albedo", dirtTexture, _settings.Graphics.ToSamplerSettings());
+            _managedMaterials.Add(_cubeMaterial);
 
-            // ── Test chunk: 8 solid layers (y 0-7) + 8 air layers (y 8-15) ───────────
+            // +Y is up: grass, three dirt layers, then stone.
             _testChunk = new Chunk(new ChunkCoord(0, 0, 0));
+            ushort grass = RequireBlockId("createyouradventure:grass_block");
+            ushort dirt = RequireBlockId("createyouradventure:dirt");
+            ushort stone = RequireBlockId("createyouradventure:stone");
             for (int cx = 0; cx < Chunk.Size; cx++)
             for (int cy = 0; cy < Chunk.Size; cy++)
             for (int cz = 0; cz < Chunk.Size; cz++)
-                _testChunk.SetBlock(cx, cy, cz, 1); // block ID 1 = dirt
+                _testChunk.SetBlock(cx, cy, cz, cy == 15 ? grass : cy >= 12 ? dirt : stone);
 
-            var (chunkVertexData, chunkIndexData) = ChunkMeshBuilder.Build(
-                _testChunk,
-                new ChunkNeighborContext(null, null, null, null, null, null));
-
-            int chunkVertexCount = chunkVertexData.Length / 32; // stride 32 bytes
-            int chunkIndexCount  = chunkIndexData.Length  / sizeof(uint);
-            int chunkFaceCount   = chunkIndexCount / 6;
-
-            _chunkMesh = game.Mesh.Create(
-                "TestChunk_0_0_0",
-                chunkVertexData,
-                chunkIndexData,
-                new MeshVertexElement("POSITION", 3, MeshVertexElementFormat.Float32, 0,  0),
-                new MeshVertexElement("NORMAL",   3, MeshVertexElementFormat.Float32, 12, 1),
-                new MeshVertexElement("UV",       2, MeshVertexElementFormat.Float32, 24, 2));
+            var (visuals, materials) = CreateChunkVisuals(cubeProgram);
+            _managedMaterials.AddRange(materials);
+            var sections = ChunkModelMeshBuilder.Build(_testChunk,
+                new ChunkNeighborContext(null, null, null, null, null, null), visuals, materials.Count);
+            int chunkVertexCount = 0;
+            int chunkIndexCount = 0;
+            foreach (var section in sections)
+            {
+                chunkVertexCount += section.Vertices.Length / 32;
+                chunkIndexCount += section.Indices.Length / sizeof(uint);
+                IMesh mesh = game.Mesh.Create($"TestChunk_0_0_0_{section.Material}", section.Vertices, section.Indices,
+                    new MeshVertexElement("POSITION", 3, MeshVertexElementFormat.Float32, 0, 0),
+                    new MeshVertexElement("NORMAL", 3, MeshVertexElementFormat.Float32, 12, 1),
+                    new MeshVertexElement("UV", 2, MeshVertexElementFormat.Float32, 24, 2));
+                _chunkSections.Add((mesh, materials[section.Material]));
+            }
+            int chunkFaceCount = chunkIndexCount / 6;
 
             game.Logger.Info(
                 LogCategory.Game,
@@ -206,12 +256,164 @@ namespace CyA.Source
             game.Input.RegisterMapSet(InputContexts.Gameplay, "Gameplay");
             game.Input.SetActionMapSet(InputContexts.Gameplay);
             game.Cursor.SetCursorMode(CursorMode.Locked);
+            game.Camera.Position = new Vec3F<float>(8f, 19f, 44f);
 
             game.Logger.Info(
                 LogCategory.Game,
                 nameof(CyAGame),
                 $"Initialized successfully (chunk distance: {_configuration.World.ChunkDistance})"
             );
+        }
+
+        private void RegisterContent(Func<string, ResourceProvenance, RegistrationResult> register, string path, string provider)
+            => EnsureRegistered(register(_game.Assets.LoadText(path), new ResourceProvenance(provider, path)));
+
+        private static string ReadProvider(string json)
+        {
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(json);
+                string? id = document.RootElement.GetProperty("id").GetString();
+                return id is not null && ResourceId.TryParse(id, out ResourceId parsed)
+                    ? parsed.Namespace
+                    : "game";
+            }
+            catch (JsonException)
+            {
+                return "game";
+            }
+            catch (KeyNotFoundException)
+            {
+                return "game";
+            }
+            catch (InvalidOperationException)
+            {
+                return "game";
+            }
+        }
+
+        private static void EnsureRegistered(RegistrationResult result)
+        {
+            if (!result.Succeeded)
+                throw new InvalidOperationException($"Content registration failed: {result.Diagnostic?.Code}: {result.Diagnostic?.Message}");
+        }
+
+        private ushort RequireBlockId(string id)
+            => _content.Blocks.TryGetRuntimeId(ResourceId.Parse(id), out var value)
+                ? value.Value : throw new InvalidOperationException($"Block '{id}' was not registered.");
+
+        private void ConfigureFallbackTexture()
+        {
+            TextureResolution fallback = _game.Assets.ResolveTexture("game://textures/blocks/debug_block.png");
+            if (fallback.IsFallback)
+                _game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Debug texture unavailable: {fallback.Diagnostic}");
+            else
+                _game.Assets.SetFallbackTexture(fallback.Texture);
+        }
+
+        private void BuildBlockAtlas()
+        {
+            ResourceId atlasId = ResourceId.Parse("createyouradventure:block");
+            if (!_atlasDefinitions.TryGet(atlasId, out AtlasDefinition definition))
+                throw new InvalidOperationException($"Block atlas '{atlasId}' is not registered.");
+
+            string sourcePrefix = definition.Source.TrimEnd('/') + "/";
+            List<AtlasSourceTexture> sources = new();
+            foreach (MountedAssetFile file in _game.Assets.EnumerateFiles(definition.Source, "*.png"))
+            {
+                if (!file.AssetPath.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                string relativePath = Path.ChangeExtension(file.AssetPath[sourcePrefix.Length..], null)
+                    .Replace('\\', '/')
+                    .ToLowerInvariant();
+                ResourceId textureId = _textureIdsByAssetPath.TryGetValue(file.AssetPath, out ResourceId registeredId)
+                    ? registeredId
+                    : new ResourceId(atlasId.Namespace, $"{definition.Type}/{relativePath}");
+                TextureImageData image = _game.Assets.LoadTextureImage(file.AssetPath);
+                TextureImageMipLevel level0 = image.MipLevels[0];
+                sources.Add(new AtlasSourceTexture(textureId, level0.Width, level0.Height, level0.Rgba8));
+            }
+
+            if (sources.Count == 0)
+                throw new InvalidOperationException($"Block atlas '{atlasId}' source '{definition.Source}' contains no PNG textures.");
+
+            PackedAtlas packed = AtlasPacker.Pack(definition, sources);
+            for (int pageIndex = 0; pageIndex < packed.Pages.Count; pageIndex++)
+            {
+                AtlasPage page = packed.Pages[pageIndex];
+                TextureImageMipLevel[] levels = page.MipLevels
+                    .Select(static mip => new TextureImageMipLevel(mip.Width, mip.Height, mip.Rgba8))
+                    .ToArray();
+                TextureImageData image = new(TKingEngine.API.Module.Texture.Format.TextureFormat.Rgba8Unorm, levels);
+                _blockAtlasPages.Add(_game.Assets.CreateTexture(
+                    $"generated:{atlasId}/page_{pageIndex}", image));
+            }
+
+            foreach ((ResourceId textureId, AtlasRegion region) in packed.Regions)
+                _blockAtlasRegions.Add(textureId, region);
+        }
+
+        private (ChunkBlockVisual[] Visuals, List<IMaterial> Materials) CreateChunkVisuals(IShaderProgram shader)
+        {
+            var visuals = new ChunkBlockVisual[_content.Blocks.Count];
+            var materials = new List<IMaterial>();
+            var materialIndices = new Dictionary<(ResourceId Material, int Page), int>();
+            for (int id = 0; id < visuals.Length; id++)
+            {
+                if (!_content.Blocks.TryGet(new BlockRuntimeId(checked((ushort)id)), out BlockDefinition block))
+                    throw new InvalidOperationException($"Block runtime ID {id} is not registered.");
+                var faces = new ChunkFaceVisual[Enum.GetValues<ModelFace>().Length];
+                if (block.Model is ResourceId modelId)
+                {
+                    if (!_content.TryGetResolvedModel(modelId, out var model))
+                        throw new InvalidOperationException($"Model '{modelId}' is not resolved.");
+                    foreach (var (direction, face) in model.Faces)
+                    {
+                        ResourceId materialId = block.Materials[face.MaterialSlot];
+                        if (!_content.Materials.TryGet(materialId, out MaterialDefinition definition))
+                            throw new InvalidOperationException($"Material '{materialId}' is not registered.");
+                        ResourceId textureId = definition.Textures["albedo"];
+                        AtlasRegion? atlasRegion = _blockAtlasRegions.TryGetValue(textureId, out AtlasRegion? foundRegion)
+                            ? foundRegion : null;
+                        int atlasPage = atlasRegion?.Page ?? -1;
+                        var materialKey = (materialId, atlasPage);
+                        if (!materialIndices.TryGetValue(materialKey, out int materialIndex))
+                        {
+                            ITexture materialTexture;
+                            if (atlasPage >= 0)
+                                materialTexture = _blockAtlasPages[atlasPage];
+                            else
+                            {
+                                TextureResolution texture = _content.Textures.TryGet(textureId, out var textureDefinition)
+                                    ? _game.Assets.ResolveTexture(textureDefinition.AssetPath)
+                                    : new TextureResolution(_game.Assets.GetFallbackTexture(), textureId.ToString(), true, "Texture resource is not registered.");
+                                if (texture.IsFallback)
+                                    _game.Logger.Warn(LogCategory.Game, nameof(CyAGame), $"Texture '{textureId}' missing: {texture.Diagnostic}");
+                                materialTexture = texture.Texture;
+                            }
+                            IMaterial material = _game.Material.Create($"{materialId}@page_{atlasPage}", shader);
+                            TextureSamplerSettings samplerSettings = _settings.Graphics.ToSamplerSettings();
+                            if (atlasRegion is not null)
+                                samplerSettings = atlasRegion.RestrictSampler(samplerSettings);
+                            material.SetTexture("Albedo", materialTexture, samplerSettings);
+                            materialIndex = materials.Count;
+                            materialIndices.Add(materialKey, materialIndex);
+                            materials.Add(material);
+                        }
+                        ModelFaceDefinition meshFace = face;
+                        if (atlasRegion is not null)
+                        {
+                            AtlasRegion region = atlasRegion;
+                            (float u0, float v0) = region.Uv.Transform(face.U0, face.V0);
+                            (float u1, float v1) = region.Uv.Transform(face.U1, face.V1);
+                            meshFace = new ModelFaceDefinition(face.MaterialSlot, u0, v0, u1, v1);
+                        }
+                        faces[(int)direction] = new ChunkFaceVisual(materialIndex, meshFace);
+                    }
+                }
+                visuals[id] = new ChunkBlockVisual(block.RenderType == "model", block.Occlusion == "full", faces);
+            }
+            return (visuals, materials);
         }
 
         public void Configure(GameConfig config)
@@ -240,8 +442,117 @@ namespace CyA.Source
             return _settings;
         }
 
+        /// <summary>Result of the most recent runtime graphics-settings request.</summary>
+        public RuntimeSettingsChangeResult GraphicsSettingsChangeResult => _graphicsSettingsResult;
+
+        /// <summary>Returns the effective device-supported anisotropy for one material texture slot.</summary>
+        public int GetEffectiveAnisotropy(IMaterial material, string slot)
+        {
+            ArgumentNullException.ThrowIfNull(material);
+            ArgumentException.ThrowIfNullOrWhiteSpace(slot);
+            if (!material.Textures.TryGetValue(slot, out ITexture? texture))
+                throw new KeyNotFoundException($"Material '{material.Name}' has no texture slot '{slot}'.");
+            TextureSamplerSettings settings = material.TextureSampling.TryGetValue(slot, out TextureSamplerSettings? configured)
+                ? configured
+                : TextureSamplerSettings.FromLegacyFilter(texture.Filter);
+            TextureSamplerCapabilities capabilities = _game.Assets.GetTextureSamplerCapabilities();
+            if (settings.Anisotropy == 0f || !capabilities.AnisotropySupported)
+                return 0;
+            foreach (int candidate in new[] { 16, 8, 4, 2 })
+                if (candidate <= settings.Anisotropy && candidate <= capabilities.MaximumAnisotropy)
+                    return candidate;
+            return 0;
+        }
+
+        /// <summary>Applies and persists CyA graphics settings across the active material slots.</summary>
+        public RuntimeSettingsChangeResult ApplyGraphicsSettings(CyAGraphicsSettings requested)
+        {
+            ArgumentNullException.ThrowIfNull(requested);
+            if (_pendingGraphicsSettings is not null)
+                return _graphicsSettingsResult;
+            if (requested.ToSamplerSettings() == _settings.Graphics.ToSamplerSettings())
+                return _graphicsSettingsResult = new RuntimeSettingsChangeResult(RuntimeSettingsChangeStatus.NoChange);
+
+            try
+            {
+                List<SamplerSlotChange> changes = new();
+                foreach (IMaterial material in _managedMaterials)
+                foreach ((string slot, ITexture texture) in material.Textures)
+                {
+                    TextureSamplerSettings previous = material.TextureSampling.TryGetValue(slot, out TextureSamplerSettings? configured)
+                        ? configured
+                        : TextureSamplerSettings.FromLegacyFilter(texture.Filter);
+                    TextureSamplerSettings next = RestrictForAtlas(texture, requested.ToSamplerSettings());
+                    changes.Add(new SamplerSlotChange(material, slot, texture, previous, next));
+                }
+
+                ITextureSamplerPreparation preparation = _game.Assets.PrepareTextureSamplers(
+                    changes.Select(static change => change.Next).Distinct().ToArray());
+                _pendingGraphicsSettings = new PendingGraphicsSettingsChange(requested, changes, preparation);
+                return _graphicsSettingsResult = new RuntimeSettingsChangeResult(
+                    RuntimeSettingsChangeStatus.Pending,
+                    "Requested samplers are being prepared on the render thread.");
+            }
+            catch (Exception exception)
+            {
+                return _graphicsSettingsResult = new RuntimeSettingsChangeResult(RuntimeSettingsChangeStatus.Failed, exception.Message);
+            }
+        }
+
+        private TextureSamplerSettings RestrictForAtlas(ITexture texture, TextureSamplerSettings requested)
+        {
+            int page = _blockAtlasPages.FindIndex(candidate => ReferenceEquals(candidate, texture));
+            if (page < 0)
+                return requested;
+            foreach (AtlasRegion region in _blockAtlasRegions.Values.Where(region => region.Page == page))
+                requested = region.RestrictSampler(requested);
+            return requested;
+        }
+
+        private void CompletePendingGraphicsSettings()
+        {
+            PendingGraphicsSettingsChange? pending = _pendingGraphicsSettings;
+            if (pending is null || !pending.Preparation.IsCompleted)
+                return;
+            _pendingGraphicsSettings = null;
+
+            if (!pending.Preparation.Succeeded)
+            {
+                _graphicsSettingsResult = new RuntimeSettingsChangeResult(
+                    RuntimeSettingsChangeStatus.Failed,
+                    pending.Preparation.Error ?? "Sampler preparation failed.");
+                return;
+            }
+
+            CyASettings previous = _settings;
+            _settings = new CyASettings(previous.Camera, pending.Requested);
+            RuntimeSettingsChangeResult persistence = _game.Settings.Persist();
+            if (persistence.Status is not (RuntimeSettingsChangeStatus.Applied or RuntimeSettingsChangeStatus.NoChange))
+            {
+                _settings = previous;
+                _graphicsSettingsResult = persistence;
+                return;
+            }
+
+            try
+            {
+                foreach (SamplerSlotChange change in pending.Changes)
+                    change.Material.SetTexture(change.Slot, change.Texture, change.Next);
+                _graphicsSettingsResult = new RuntimeSettingsChangeResult(RuntimeSettingsChangeStatus.Applied);
+            }
+            catch (Exception exception)
+            {
+                foreach (SamplerSlotChange change in pending.Changes)
+                    change.Material.SetTexture(change.Slot, change.Texture, change.Previous);
+                _settings = previous;
+                _game.Settings.Persist();
+                _graphicsSettingsResult = new RuntimeSettingsChangeResult(RuntimeSettingsChangeStatus.Failed, exception.Message);
+            }
+        }
+
         public void Update()
         {
+            CompletePendingGraphicsSettings();
             long updateSequence = ++_diagnosticUpdateSequence;
             Vec3F<float> cameraPositionBefore = _game.Camera.Position;
             var cameraRotationBefore = _game.Camera.Rotation;
@@ -324,13 +635,10 @@ namespace CyA.Source
                     $"TotalTime={_game.Time.TotalTime:F6} | Thread={Environment.CurrentManagedThreadId}");
             }
 
-            // Test chunk: near face (+Z side, chunk z=16) is at world z=-3, the same
-            // distance the old test cube was at. The solid region (chunk y=0..7) is
-            // translated to world y=-4..4, centering it around the default camera height.
-            _game.Renderer.Submit(
-                _chunkMesh,
-                _cubeMaterial,
-                Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, 0f)));
+            // The chunk mesh is local to chunk (0, 0, 0), which is also its world origin.
+            foreach (var section in _chunkSections)
+                _game.Renderer.Submit(section.Mesh, section.Material,
+                    Mat4x4<float>.CreateTranslation(new Vec3F<float>(0f, 0f, 0f)));
 
             if (_game.Input.IsActionPressed(GameplayHandles.Inventar))
             {
@@ -539,6 +847,18 @@ namespace CyA.Source
             foreach (var vertex in new[] { a, b, c, d })
                 vertices.AddRange([vertex.X, vertex.Y, vertex.Z, normal.X, normal.Y, normal.Z, vertex.U, vertex.V]);
         }
+
+        private sealed record SamplerSlotChange(
+            IMaterial Material,
+            string Slot,
+            ITexture Texture,
+            TextureSamplerSettings Previous,
+            TextureSamplerSettings Next);
+
+        private sealed record PendingGraphicsSettingsChange(
+            CyAGraphicsSettings Requested,
+            IReadOnlyList<SamplerSlotChange> Changes,
+            ITextureSamplerPreparation Preparation);
 
         public void FixedUpdate()
         { }
