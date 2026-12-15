@@ -11,5 +11,7 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <ProjectReference Include="..\CyA\CyA.csproj" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.API\TKingEngine.API.csproj" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Mathematics\TKingEngine.Mathematics.csproj" />
   </ItemGroup>
 </Project>
