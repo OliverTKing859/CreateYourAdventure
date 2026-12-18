@@ -24,7 +24,7 @@ namespace CyA
         /// </remarks>
         public static void Main()
         {
-            Engine.Start(new CyAGame());
+            EngineIgniter.Ignite(new CyAGame());
         }
     }
 }
