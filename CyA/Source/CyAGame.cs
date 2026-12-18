@@ -187,22 +187,22 @@ namespace CyA.Source
             game.Input.Register.CreateMap("Gameplay", 50);
 
             game.Input.Register.Action("Gameplay", "MoveForward", InputActionType.Held)
-                .AddKey(KeyCode.E)
+                .AddKey(KeyCode.W)
                 .AddGamepad(GamepadButton.DPadUp)
                 .AddAxis(GamepadAxis.LeftStickY);
 
             game.Input.Register.Action("Gameplay", "MoveBackward", InputActionType.Held)
-                .AddKey(KeyCode.D)
+                .AddKey(KeyCode.S)
                 .AddGamepad(GamepadButton.DPadDown)
                 .AddAxis(GamepadAxis.LeftStickY);
 
             game.Input.Register.Action("Gameplay", "MoveLeft", InputActionType.Held)
-                .AddKey(KeyCode.S)
+                .AddKey(KeyCode.A)
                 .AddGamepad(GamepadButton.DPadLeft)
                 .AddAxis(GamepadAxis.LeftStickX);
 
             game.Input.Register.Action("Gameplay", "MoveRight", InputActionType.Held)
-                .AddKey(KeyCode.F)
+                .AddKey(KeyCode.D)
                 .AddGamepad(GamepadButton.DPadRight)
                 .AddAxis(GamepadAxis.LeftStickX);
 
