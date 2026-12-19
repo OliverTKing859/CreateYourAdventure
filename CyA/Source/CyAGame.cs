@@ -115,7 +115,7 @@ namespace CyA.Source
                 _configuration = CyAConfig.From(startupConfiguration!);
             }
 
-            ShaderRegistrationResult<ShaderProgram> cubeRegistration = game.Shader.RegisterGraphicsProgram(
+            var cubeRegistration = game.Shader.RegisterGraphicsProgram(
                 new GraphicsShaderProgramDefinition(
                     new ShaderProgramId("game:cube"),
                     new ShaderStageSource("shaders/cube/cube.vert"),

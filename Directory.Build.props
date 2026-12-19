@@ -1,0 +1,32 @@
+<Project>
+
+  <!--
+    Hybrid-Testarchitektur (konsistent zu TKingEngine, siehe ENGINE SCHICHT.md):
+    Klassenbasierte Unit-Tests, die interne Typen einer einzelnen Assembly testen,
+    werden in DIESELBE Assembly kompiliert (Ordner "InternalTests"), damit sie ohne
+    InternalsVisibleTo auf internal-Typen zugreifen können. Sie sind ausschließlich im
+    Test-Build aktiv (IncludeInternalTests=true) und niemals im regulären Release-Build.
+  -->
+  <PropertyGroup>
+    <IncludeInternalTests Condition="'$(IncludeInternalTests)' == ''">false</IncludeInternalTests>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IncludeInternalTests)' == 'true' AND Exists('$(MSBuildProjectDirectory)\InternalTests')">
+    <RunAnalyzers>false</RunAnalyzers>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <!-- CyA ist eine Exe mit eigenem Program.Main; die vom Test-SDK generierte
+         Einstiegsdatei würde einen zweiten Einstiegspunkt erzeugen. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IncludeInternalTests)' == 'true' AND Exists('$(MSBuildProjectDirectory)\InternalTests')">
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+  </ItemGroup>
+
+</Project>

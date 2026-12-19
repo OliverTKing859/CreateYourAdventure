@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Im regulären Build wird "InternalTests" aus der Kompilierung entfernt: kein
+       Testcode in der Produktions-/Release-Ausgabe. Im Test-Build bleiben die Dateien
+       Bestandteil der Assembly (SDK-Default-Items) und erhalten internal-Zugriff. -->
+  <ItemGroup Condition="'$(IncludeInternalTests)' != 'true' AND Exists('$(MSBuildProjectDirectory)\InternalTests')">
+    <Compile Remove="InternalTests\**\*.cs" />
+    <None Remove="InternalTests\**\*.cs" />
+    <EmbeddedResource Remove="InternalTests\**\*.cs" />
+  </ItemGroup>
+
+</Project>

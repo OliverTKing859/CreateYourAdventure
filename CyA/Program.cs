@@ -1,5 +1,5 @@
 using CyA.Source;
-using TKingEngine.Root;
+using TKingEngine.API.Core.Engine;
 
 namespace CyA
 {
@@ -7,9 +7,10 @@ namespace CyA
     /// Application entry point responsible for bootstrapping the TKingEngine runtime.
     /// </summary>
     /// <remarks>
-    /// This is the first executed code of the application.
-    /// It activates the engine through the public API contract and starts the main game
-    /// loop using the provided game implementation (<see cref="CyAGame"/>).
+    /// This is the first executed code of the application. It starts the engine exclusively
+    /// through the public API startup facade (<see cref="EngineStartup"/>) and the public
+    /// game contract. The game knows no internal Root startup implementation; the engine
+    /// runtime is deployed alongside the game and resolved by the facade at runtime.
     ///
     /// The game owns no path knowledge: configuration folders are resolved by the engine.
     /// Keep this class minimal. All initialization logic belongs to the engine or the game.
@@ -24,7 +25,7 @@ namespace CyA
         /// </remarks>
         public static void Main()
         {
-            EngineIgniter.Ignite(new CyAGame());
+            EngineStartup.Start(new CyAGame());
         }
     }
 }

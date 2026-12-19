@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -8,20 +8,21 @@
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
   </PropertyGroup>
 
-  <!-- Game code consumes API + Mathematics and the Root Engine.Start entry point. -->
-  <!-- Transitive project references are disabled so implementation layers are    -->
-  <!-- not part of the game's compile surface. Keeper checks this boundary.        -->
+  <!-- Game code consumes only the public API + Mathematics. The engine runtime     -->
+  <!-- (Root) is deployed alongside the game for the API startup facade to resolve   -->
+  <!-- at runtime; it is NOT part of the game's compile surface                       -->
+  <!-- (ReferenceOutputAssembly=false). Transitive project references are disabled   -->
+  <!-- so implementation layers never leak into game code. Keeper checks this.       -->
   <ItemGroup>
-    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.API\TKingEngine.API.csproj" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Mathematics\TKingEngine.Mathematics.csproj" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Assets\TKingEngine.Assets.csproj"
+                      ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Keeper\TKingEngine.Keeper.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="CyA.Test" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,5 +43,31 @@
     <Folder Include="assets\modded\" />
     <Folder Include="Source\Core\" />
   </ItemGroup>
+
+  <!-- Deploy the engine runtime closure (Root output) alongside the game so the public -->
+  <!-- API startup facade can resolve TKingEngine.Root at runtime. This is a runtime     -->
+  <!-- deployment only; it adds no compile-time reference to the game (API-only surface). -->
+  <Target Name="DeployEngineRuntime" AfterTargets="Build">
+    <ItemGroup>
+      <!-- Engine runtime closure (DLLs + native libs) from Root output. The stale
+           engine-assets/options folders in Root output are excluded; the authoritative
+           engine content is deployed from the Assets project below. -->
+      <_EngineRuntime Include="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\**\*.*"
+                      Exclude="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\engine-assets\**;..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\options\**" />
+      <_EngineAssets Include="..\..\The-King-Engine\TKingEngine.Assets\bin\$(Configuration)\net10.0\engine-assets\**\*.*" />
+      <!-- Native libraries (cimgui, glfw3, shaderc_shared) must sit in the application
+           base root so DllImport probing finds them without a deps.json entry. -->
+      <_EngineNative Include="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\runtimes\win-x64\native\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_EngineRuntime)"
+          DestinationFiles="@(_EngineRuntime->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_EngineAssets)"
+          DestinationFiles="@(_EngineAssets->'$(OutDir)engine-assets\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_EngineNative)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>
