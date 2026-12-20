@@ -14,9 +14,6 @@ using TKingEngine.API.Module.Mesh;
 using TKingEngine.API.Module.Shader;
 using TKingEngine.API.Module.Texture;
 using TKingEngine.API.Module.Window;
-using TKingEngine.API.Module.Block;
-using TKingEngine.API.Module.Model;
-using TKingEngine.API.Resources;
 
 using TKingEngine.Mathematics.Albredo;
 using TKingEngine.Mathematics.Albredo.Vector2;
@@ -34,6 +31,10 @@ using CyA.Source.Module.Configuration;
 using CyA.Source.Module.Configuration.Settings;
 using CyA.Source.Module.Chunk;
 using CyA.Source.Module.Atlas;
+using CyA.Source.Module.Block;
+using CyA.Source.Module.Resource;
+using MaterialDefinition = CyA.Source.Module.Resource.MaterialDefinition;
+using TextureDefinition = CyA.Source.Module.Resource.TextureDefinition;
 
 namespace CyA.Source
 {
@@ -67,7 +68,7 @@ namespace CyA.Source
         private IMaterial _cubeMaterial = null!;
         private Chunk     _testChunk  = null!;
         private readonly List<(IMesh Mesh, IMaterial Material)> _chunkSections = new();
-        private IContentRegistry _content = null!;
+        private ContentRegistry _content = null!;
         private IReadOnlyResourceRegistry<AtlasDefinition> _atlasDefinitions = null!;
         private readonly Dictionary<string, ResourceId> _textureIdsByAssetPath = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<ResourceId, AtlasRegion> _blockAtlasRegions = new();
@@ -82,7 +83,7 @@ namespace CyA.Source
 
             this._game = game;
 
-            _content = game.Assets.CreateContentRegistry();
+            _content = new ContentRegistry();
             RegisterContent(_content.RegisterModelJson, "engine://models/blocks/cube_all.json", "tke");
             RegisterContent(_content.RegisterModelJson, "game://models/blocks/grass_block.json", "createyouradventure");
             foreach (MountedAssetFile textureDefinitionFile in game.Assets.EnumerateFiles("game://textures/blocks", "*.json"))
@@ -411,7 +412,7 @@ namespace CyA.Source
                         faces[(int)direction] = new ChunkFaceVisual(materialIndex, meshFace);
                     }
                 }
-                visuals[id] = new ChunkBlockVisual(block.RenderType == "model", block.Occlusion == "full", faces);
+                visuals[id] = new ChunkBlockVisual(block.RenderType == BlockRenderType.Custom, block.Occlusion == "full", faces);
             }
             return (visuals, materials);
         }

@@ -1,4 +1,4 @@
-using TKingEngine.API.Resources;
+using CyA.Source.Module.Resource;
 
 namespace CyA.Source.Module.Atlas;
 

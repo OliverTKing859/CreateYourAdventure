@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using TKingEngine.API.Module.Model;
+using CyA.Source.Module.Resource;
 
 namespace CyA.Source.Module.Chunk;
 

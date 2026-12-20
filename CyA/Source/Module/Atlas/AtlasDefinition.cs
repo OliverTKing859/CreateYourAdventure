@@ -1,4 +1,4 @@
-using TKingEngine.API.Resources;
+using CyA.Source.Module.Resource;
 using System.Text.Json;
 
 namespace CyA.Source.Module.Atlas;
@@ -57,10 +57,10 @@ internal sealed record AtlasDefinition
         return new AtlasDefinition(id, type, source, padding, maxWidth, maxHeight, maxMip, output);
     }
 
-    public static TKingEngine.API.Resources.RegistrationResult RegisterJson(
-        TKingEngine.API.Resources.IContentRegistry registry,
+    public static RegistrationResult RegisterJson(
+        ContentRegistry registry,
         string json,
-        TKingEngine.API.Resources.ResourceProvenance provenance)
+        ResourceProvenance provenance)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(provenance);
@@ -71,13 +71,13 @@ internal sealed record AtlasDefinition
         }
         catch (Exception exception) when (exception is JsonException or FormatException or ArgumentException or InvalidOperationException or KeyNotFoundException)
         {
-            return TKingEngine.API.Resources.RegistrationResult.Failure(
+            return RegistrationResult.Failure(
                 "atlas.invalid", $"'{provenance.Source}': {exception.Message}");
         }
     }
 
-    public static TKingEngine.API.Resources.RegistrationResult RegisterMountedJson(
-        TKingEngine.API.Resources.IContentRegistry registry,
+    public static RegistrationResult RegisterMountedJson(
+        ContentRegistry registry,
         string json,
         string source)
     {
@@ -89,11 +89,11 @@ internal sealed record AtlasDefinition
             return registry.RegisterCustom(
                 definition.Id,
                 definition,
-                new TKingEngine.API.Resources.ResourceProvenance(definition.Id.Namespace, source));
+                new ResourceProvenance(definition.Id.Namespace, source));
         }
         catch (Exception exception) when (exception is JsonException or FormatException or ArgumentException or InvalidOperationException or KeyNotFoundException)
         {
-            return TKingEngine.API.Resources.RegistrationResult.Failure("atlas.invalid", $"'{source}': {exception.Message}");
+            return RegistrationResult.Failure("atlas.invalid", $"'{source}': {exception.Message}");
         }
     }
 

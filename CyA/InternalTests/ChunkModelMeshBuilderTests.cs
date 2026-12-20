@@ -1,5 +1,5 @@
 using CyA.Source.Module.Chunk;
-using TKingEngine.API.Module.Model;
+using CyA.Source.Module.Resource;
 using Xunit;
 
 namespace CyA.Test;

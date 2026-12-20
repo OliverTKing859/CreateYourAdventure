@@ -1,6 +1,6 @@
 using CyA.Source.Module.Atlas;
+using CyA.Source.Module.Resource;
 using TKingEngine.API.Module.Texture;
-using TKingEngine.API.Resources;
 using Xunit;
 
 namespace CyA.Test;

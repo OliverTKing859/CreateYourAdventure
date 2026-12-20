@@ -1,4 +1,4 @@
-using TKingEngine.API.Resources;
+using CyA.Source.Module.Resource;
 using TKingEngine.API.Module.Texture;
 
 namespace CyA.Source.Module.Atlas;
