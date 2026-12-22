@@ -1,6 +1,5 @@
 using CyA.Source.Module.Atlas;
 using CyA.Source.Module.Configuration.Settings;
-using CyA.Source.Module.Resource;
 using TKingEngine.API.Core.Game;
 using TKingEngine.API.Module.Texture;
 using Xunit;
@@ -18,7 +17,7 @@ public sealed class AtlasAndTextureSettingsTests
 
         AtlasDefinition definition = AtlasDefinition.ParseJson(json);
 
-        Assert.Equal(ResourceId.Parse("cya:block"), definition.Id);
+        Assert.Equal("createyouradventure:block", definition.Id);
         Assert.Equal("block", definition.Type);
         Assert.Equal("game://textures/blocks", definition.Source);
         Assert.Equal(8, definition.Padding);

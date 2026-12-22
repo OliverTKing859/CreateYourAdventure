@@ -1,5 +1,4 @@
 using CyA.Source.Module.Atlas;
-using CyA.Source.Module.Resource;
 using TKingEngine.API.Module.Texture;
 using Xunit;
 
@@ -8,7 +7,7 @@ namespace CyA.Test;
 public sealed class AtlasPackerTests
 {
     private static AtlasDefinition Definition(int maxWidth = 128, int maxHeight = 128, int padding = 4, int maxMip = 2)
-        => new(ResourceId.Parse("cya:block"), "block", "game://textures/blocks", padding, maxWidth, maxHeight, maxMip);
+        => new("cya:block", "block", "game://textures/blocks", padding, maxWidth, maxHeight, maxMip);
 
     [Fact]
     public void PackingIsDeterministicRegardlessOfInputEnumerationOrder()
@@ -29,7 +28,7 @@ public sealed class AtlasPackerTests
     public void RegionsHavePaddingAndNormalizedUvTransform()
     {
         PackedAtlas atlas = AtlasPacker.Pack(Definition(padding: 4), [Solid("cya:stone", 8, 4, [90, 80, 70, 255])]);
-        AtlasRegion region = atlas.Regions[ResourceId.Parse("cya:stone")];
+        AtlasRegion region = atlas.Regions["cya:stone"];
 
         Assert.Equal(4, region.ContentRectangle.X - region.PaddedRectangle.X);
         Assert.Equal(4, region.ContentRectangle.Y - region.PaddedRectangle.Y);
@@ -63,7 +62,7 @@ public sealed class AtlasPackerTests
 
         Assert.Equal(5, atlas.Pages[0].MipLevels.Count);
         Assert.All(atlas.Pages[0].MipLevels, mip => Assert.True(mip.Width >= 1 && mip.Height >= 1));
-        Assert.Equal(0, atlas.Regions[ResourceId.Parse("cya:pixel")].MaxSafeMipLevel);
+        Assert.Equal(0, atlas.Regions["cya:pixel"].MaxSafeMipLevel);
     }
 
     [Fact]
@@ -71,7 +70,7 @@ public sealed class AtlasPackerTests
     {
         AtlasDefinition definition = Definition(padding: 16, maxMip: 4);
         AtlasRegion region = AtlasPacker.Pack(definition, [Solid("cya:tile", 32, 32, [1, 2, 3, 255])])
-            .Regions[ResourceId.Parse("cya:tile")];
+            .Regions["cya:tile"];
         TextureSamplerSettings requested = new(
             TextureFilter.Linear, TextureFilter.Linear, TextureMipmapFilter.Linear, 4, 16);
 
@@ -87,7 +86,7 @@ public sealed class AtlasPackerTests
     public void TransparentEdgeDilationCopiesRgbaBoundaryIntoPadding()
     {
         byte[] pixels = [220, 40, 10, 0, 30, 180, 60, 255];
-        AtlasSourceTexture source = new(ResourceId.Parse("cya:alpha"), 2, 1, pixels);
+        AtlasSourceTexture source = new("cya:alpha", 2, 1, pixels);
         PackedAtlas atlas = AtlasPacker.Pack(Definition(padding: 1, maxMip: 0), [source]);
         AtlasRegion region = atlas.Regions[source.Id];
         AtlasMipLevel level = atlas.Pages[0].MipLevels[0];
@@ -106,13 +105,13 @@ public sealed class AtlasPackerTests
         ]);
 
         Assert.Equal(2, atlas.Pages.Count);
-        Assert.NotEqual(atlas.Regions[ResourceId.Parse("cya:a")].Page, atlas.Regions[ResourceId.Parse("cya:b")].Page);
+        Assert.NotEqual(atlas.Regions["cya:a"].Page, atlas.Regions["cya:b"].Page);
     }
 
     [Fact]
     public void InvalidPixelLengthIsRejected()
     {
-        AtlasSourceTexture invalid = new(ResourceId.Parse("cya:bad"), 2, 2, new byte[15]);
+        AtlasSourceTexture invalid = new("cya:bad", 2, 2, new byte[15]);
         Assert.Throws<ArgumentException>(() => AtlasPacker.Pack(Definition(), [invalid]));
     }
 
@@ -121,6 +120,6 @@ public sealed class AtlasPackerTests
         byte[] pixels = new byte[checked((int)(width * height * 4))];
         for (int offset = 0; offset < pixels.Length; offset += 4)
             Buffer.BlockCopy(color, 0, pixels, offset, 4);
-        return new AtlasSourceTexture(ResourceId.Parse(id), width, height, pixels);
+        return new AtlasSourceTexture(id, width, height, pixels);
     }
 }

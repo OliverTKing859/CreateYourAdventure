@@ -16,13 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.API\TKingEngine.API.csproj" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Mathematics\TKingEngine.Mathematics.csproj" />
-    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Assets\TKingEngine.Assets.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Keeper\TKingEngine.Keeper.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Assets\TKingEngine.Assets.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Keeper\TKingEngine.Keeper.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -41,7 +37,21 @@
   <ItemGroup>
     <Folder Include="assets\base\shaders\triangle\" />
     <Folder Include="assets\modded\" />
-    <Folder Include="Source\Core\" />
+    <Folder Include="Source\Module\Block\Model\Encoder\" />
+    <Folder Include="Source\Module\Block\Model\Decoder\" />
+    <Folder Include="Source\Module\Block\Events\" />
+    <Folder Include="Source\Module\Block\State\" />
+    <Folder Include="Source\Module\Block\Visual\" />
+    <Folder Include="Source\Module\Block\Registry\Registration\" />
+    <Folder Include="Source\Module\World\Chunk\Mesh\Greedy\" />
+    <Folder Include="Source\Module\World\Chunk\Meta\Data\" />
+    <Folder Include="Source\Module\World\Chunk\Cluster\" />
+    <Folder Include="Source\Module\World\Chunk\Parameter\" />
+    <Folder Include="Source\Module\World\Chunk\WeatherCell\" />
+    <Folder Include="Source\Module\World\Chunk\Scheduling\Async\" />
+    <Folder Include="Source\Module\World\Chunk\Scheduling\" />
+    <Folder Include="Source\Module\Entity\" />
+    <Folder Include="Source\Module\Input\Handle\EngineHandle\" />
   </ItemGroup>
 
   <!-- Deploy the engine runtime closure (Root output) alongside the game so the public -->
@@ -52,22 +62,15 @@
       <!-- Engine runtime closure (DLLs + native libs) from Root output. The stale
            engine-assets/options folders in Root output are excluded; the authoritative
            engine content is deployed from the Assets project below. -->
-      <_EngineRuntime Include="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\**\*.*"
-                      Exclude="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\engine-assets\**;..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\options\**" />
+      <_EngineRuntime Include="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\**\*.*" Exclude="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\engine-assets\**;..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\options\**" />
       <_EngineAssets Include="..\..\The-King-Engine\TKingEngine.Assets\bin\$(Configuration)\net10.0\engine-assets\**\*.*" />
       <!-- Native libraries (cimgui, glfw3, shaderc_shared) must sit in the application
            base root so DllImport probing finds them without a deps.json entry. -->
       <_EngineNative Include="..\..\The-King-Engine\TKingEngine.Root\bin\$(Configuration)\net10.0\runtimes\win-x64\native\*.*" />
     </ItemGroup>
-    <Copy SourceFiles="@(_EngineRuntime)"
-          DestinationFiles="@(_EngineRuntime->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(_EngineAssets)"
-          DestinationFiles="@(_EngineAssets->'$(OutDir)engine-assets\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(_EngineNative)"
-          DestinationFolder="$(OutDir)"
-          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_EngineRuntime)" DestinationFiles="@(_EngineRuntime->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_EngineAssets)" DestinationFiles="@(_EngineAssets->'$(OutDir)engine-assets\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_EngineNative)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

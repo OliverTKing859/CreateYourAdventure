@@ -1,5 +1,5 @@
 using CyA.Source.Module.Chunk;
-using CyA.Source.Module.Resource;
+using CyA.Source.Module.Model;
 using Xunit;
 
 namespace CyA.Test;
@@ -69,5 +69,26 @@ public class ChunkModelMeshBuilderTests
         neighbor.SetBlock(0, 1, 1, 1);
         var sections = ChunkModelMeshBuilder.Build(chunk, new ChunkNeighborContext(neighbor, null, null, null, null, null), Visuals(), 4);
         Assert.Equal(5 * 6 * sizeof(uint), Assert.Single(sections).Indices.Length);
+    }
+
+    [Fact]
+    public void GetNeighborBlockResolvesAcrossChunkBoundaries()
+    {
+        var chunk = new Chunk(new ChunkCoord(0, 0, 0));
+        chunk.SetBlock(1, 1, 1, 7);
+        var neighbor = new Chunk(new ChunkCoord(1, 0, 0));
+        neighbor.SetBlock(0, 1, 1, 9);
+        var context = new ChunkNeighborContext(neighbor, null, null, null, null, null);
+
+        Assert.Equal((ushort)7, ChunkModelMeshBuilder.GetNeighborBlock(chunk, context, 1, 1, 1));
+        Assert.Equal((ushort)9, ChunkModelMeshBuilder.GetNeighborBlock(chunk, context, Chunk.Size, 1, 1));
+        Assert.Equal((ushort)0, ChunkModelMeshBuilder.GetNeighborBlock(chunk, context, -1, 1, 1));
+    }
+
+    [Fact]
+    public void DirectionsCoverAllSixModelFaces()
+    {
+        Assert.Equal(Enum.GetValues<ModelFace>().Length, ChunkModelMeshBuilder.Directions.Length);
+        Assert.Equal(6, ChunkModelMeshBuilder.Directions.Select(direction => direction.Face).Distinct().Count());
     }
 }
