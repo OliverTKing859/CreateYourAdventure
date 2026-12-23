@@ -1,4 +1,5 @@
 using CyA.Source.Module.Block.Registry;
+using CyA.Source.Module.World.Chunk.Coord;
 
 namespace CyA.Source.Module.World.Chunk;
 

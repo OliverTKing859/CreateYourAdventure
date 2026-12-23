@@ -1,6 +1,7 @@
 using CyA.Source.Module.Atlas.Packer.Packing;
 using CyA.Source.Module.Atlas.Registry.Registration.Block;
 using CyA.Source.Module.Block.Definition;
+using CyA.Source.Module.Block.Identification.Runtime;
 using CyA.Source.Module.Block.Registry;
 using CyA.Source.Module.Block.RenderType;
 using CyA.Source.Module.Configuration.Settings;
