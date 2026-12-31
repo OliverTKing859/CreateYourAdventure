@@ -1,7 +1,8 @@
-using CyA.Source.Module.Atlas;
+using CyA.Source.Module.Atlas.Definition;
+using CyA.Source.Module.Atlas.Registry;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises the atlas domain: atlas definition registration and registry lookups.

@@ -1,8 +1,10 @@
-using CyA.Source.Module.Atlas;
+using CyA.Source.Module.Atlas.Definition;
+using CyA.Source.Module.Atlas.Packer;
+using CyA.Source.Module.Atlas.Packer.Packing;
 using TKingEngine.API.Module.Texture;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 public sealed class AtlasPackerTests
 {

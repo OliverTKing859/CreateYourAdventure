@@ -1,8 +1,9 @@
-using CyA.Source.Module.Core;
-using CyA.Source.Module.Material;
+using CyA.Source.Core;
+using CyA.Source.Module.Material.Definition;
+using CyA.Source.Module.Material.Registry;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises the material domain: material JSON parsing, validation, and registry lookups.

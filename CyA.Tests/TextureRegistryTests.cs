@@ -1,8 +1,9 @@
-using CyA.Source.Module.Core;
-using CyA.Source.Module.Texture;
+using CyA.Source.Core;
+using CyA.Source.Module.Texture.Definition;
+using CyA.Source.Module.Texture.Registry;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises the texture domain: texture JSON parsing, validation, and registry lookups.

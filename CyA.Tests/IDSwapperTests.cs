@@ -1,7 +1,7 @@
-using CyA.Source.Module.Core;
+using CyA.Source.Core;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises CyA's unified identity and runtime ID system: namespace normalization, parsing and

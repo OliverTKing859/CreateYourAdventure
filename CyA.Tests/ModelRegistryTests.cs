@@ -1,8 +1,9 @@
-using CyA.Source.Module.Core;
-using CyA.Source.Module.Model;
+using CyA.Source.Core;
+using CyA.Source.Module.Model.Definition;
+using CyA.Source.Module.Model.Registry;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises the model domain: model JSON registration and inheritance resolution.

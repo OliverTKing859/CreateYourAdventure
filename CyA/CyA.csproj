@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -19,6 +19,13 @@
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Root\TKingEngine.Root.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Assets\TKingEngine.Assets.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\The-King-Engine\TKingEngine.Keeper\TKingEngine.Keeper.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Standard test architecture: the test project accesses the game's internal
+         types through this single InternalsVisibleTo exception. No other assembly
+         is granted access; production encapsulation is preserved. -->
+    <InternalsVisibleTo Include="CyA.Tests" />
   </ItemGroup>
 
   <ItemGroup>

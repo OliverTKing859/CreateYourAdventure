@@ -1,8 +1,11 @@
-using CyA.Source.Module.Chunk;
-using CyA.Source.Module.Model;
+using CyA.Source.Module.Model.Definition;
+using CyA.Source.Module.World.Chunk;
+using CyA.Source.Module.World.Chunk.Coord;
+using CyA.Source.Module.World.Chunk.Mesh;
+using CyA.Source.Module.World.Chunk.Neighbor;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 public class ChunkModelMeshBuilderTests
 {

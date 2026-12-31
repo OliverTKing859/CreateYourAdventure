@@ -1,11 +1,16 @@
-using CyA.Source.Module.Core;
-using CyA.Source.Module.Block;
-using CyA.Source.Module.Material;
-using CyA.Source.Module.Model;
-using CyA.Source.Module.Texture;
+using CyA.Source.Core;
+using CyA.Source.Module.Block.Definition;
+using CyA.Source.Module.Block.Identification.Runtime;
+using CyA.Source.Module.Block.Registry;
+using CyA.Source.Module.Material.Definition;
+using CyA.Source.Module.Material.Registry;
+using CyA.Source.Module.Model.Definition;
+using CyA.Source.Module.Model.Registry;
+using CyA.Source.Module.Texture.Definition;
+using CyA.Source.Module.Texture.Registry;
 using Xunit;
 
-namespace CyA.Test;
+namespace CyA.Tests;
 
 /// <summary>
 /// Exercises the block domain: block JSON registration, duplicate and dependency rejection,

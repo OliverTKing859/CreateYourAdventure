@@ -1,7 +1,7 @@
 using System.Xml.Linq;
 using Xunit;
 
-namespace CyA.Test.Architecture;
+namespace CyA.Tests.Architecture;
 
 public sealed class EngineReferenceBoundaryTests
 {
