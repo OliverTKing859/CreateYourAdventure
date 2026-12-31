@@ -1,16 +1,18 @@
+using CyA.Source.Module.World.Chunk.Config;
+
 namespace CyA.Source.Module.Configuration
 {
     internal sealed class CyAConfig
     {
-        public CyAConfig(WorldConfig world)
+        public CyAConfig(ChunkConfig world)
         {
             World = world;
         }
 
-        public WorldConfig World { get; }
+        public ChunkConfig World { get; }
 
         public static CyAConfig Defaults
-            => new(new WorldConfig(16));
+            => new(new ChunkConfig(16));
 
         public static CyAConfig From(TKingEngine.API.Core.Game.IGameConfiguration configuration)
         {
@@ -20,7 +22,7 @@ namespace CyA.Source.Module.Configuration
                 out int configuredChunkDistance)
                 ? configuredChunkDistance
                 : 16;
-            return new CyAConfig(new WorldConfig(chunkDistance));
+            return new CyAConfig(new ChunkConfig(chunkDistance));
         }
     }
 }

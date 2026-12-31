@@ -1,0 +1,11 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Central CyAGame version for all game assemblies (Release 0.1.0.0).
+         CyAGame is versioned independently of TKingEngine. -->
+    <Version>0.1.0.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+  </PropertyGroup>
+
+</Project>
